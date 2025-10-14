@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">VechileRentalMangement</string>
+
+
+        <string name="delete_confirmation_message_placeholder">Are you sure you want to delete ? This action cannot be undone.</string>
+    <string name="delete_confirmation_message">Are you sure you want to delete %1$s? This action cannot be undone.</string>
+
+</resources>

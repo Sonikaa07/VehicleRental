@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".MainActivity"
+    android:background="@color/white">
+
+    <RelativeLayout
+        android:id="@+id/header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp"
+        android:background="@color/white">
+
+        <ImageView
+            android:id="@+id/back_arrow"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_arrow_back"
+            android:layout_centerVertical="true"
+            app:tint="@color/black"
+            android:contentDescription="Back" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_toEndOf="@id/back_arrow"
+            android:layout_marginStart="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Vehicle Management"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/black"/>
+
+            <TextView
+                android:id="@+id/vehicle_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="4 vehicles"
+                android:textSize="14sp"
+                android:textColor="@color/dark_gray"/>
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btn_add_vehicle"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp" android:layout_alignParentEnd="true"
+            android:text="+ Add Vehicle"
+            android:textSize="12sp"
+            android:textColor="@color/white"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="0dp"
+            android:backgroundTint="@color/primary_green"/>
+    </RelativeLayout>
+
+    <LinearLayout
+        android:id="@+id/filters_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_below="@id/header"
+        android:padding="16dp">
+
+        <EditText
+            android:id="@+id/et_search" android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Search vehicles..."
+            android:drawableStart="@drawable/ic_search"
+            android:padding="10dp"
+            android:background="@drawable/rounded_edittext_bg"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:inputType="text" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"  android:layout_marginBottom="12dp"> <TextView
+            android:id="@+id/filter_fuel_types"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingVertical="8dp"
+            android:paddingHorizontal="12dp"
+            android:text="All Fuel Types"
+            android:background="@drawable/rounded_gray_chip"
+            android:drawableEnd="@drawable/ic_arrow_down"
+            android:drawablePadding="4dp"
+            android:textSize="14sp"
+            android:textColor="@color/dark_gray" />
+
+            <TextView
+                android:id="@+id/filter_transmissions"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="12dp" android:paddingVertical="8dp"
+                android:paddingHorizontal="12dp"
+                android:text="All Transmissions"
+                android:background="@drawable/rounded_gray_chip"
+                android:drawableEnd="@drawable/ic_arrow_down"
+                android:drawablePadding="4dp"
+                android:textSize="14sp"
+                android:textColor="@color/dark_gray" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler_view_vehicles"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/filters_section"
+        android:clipToPadding="false"
+        android:paddingBottom="16dp"
+        tools:listitem="@layout/item_vehicle"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+</RelativeLayout>

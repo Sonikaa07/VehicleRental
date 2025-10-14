@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "58911501191",
+    "project_id": "vehiclerental-59233",
+    "storage_bucket": "vehiclerental-59233.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:58911501191:android:555255408e634781530122",
+        "android_client_info": {
+          "package_name": "com.example.vehiclerentalmanagement"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGBlm0HUSus0wuhXtgFvD_miLfTH10ZIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
