@@ -133,7 +133,7 @@ public class EditVehicleDialogFragment extends DialogFragment {
         vehicleToEdit.setDropLocation(dropLocation);
 
         if (selectedImageUri != null) {
-            String uploadPreset = "android_uploads"; // Use the name of your unsigned preset
+            String uploadPreset = "vehicle_uploads"; // Use the name of your unsigned preset
             CloudinaryManager.uploadImage(selectedImageUri, uploadPreset, new CloudinaryManager.CloudinaryUploadCallback() {
                 @Override
                 public void onSuccess(String newImageUrl) {
