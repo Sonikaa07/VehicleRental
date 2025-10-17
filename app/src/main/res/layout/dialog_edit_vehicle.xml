@@ -88,7 +88,31 @@
             style="@style/DialogDropdownStyle"
             android:id="@+id/tv_transmission"
             android:hint="Transmission *"
-            android:text="Select transmission"
+            android:text="Transmission"
+            android:drawableEnd="@drawable/ic_arrow_down"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="0dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="12dp">
+
+        <TextView
+            style="@style/DialogDropdownStyle"
+            android:id="@+id/tv_pickup_location_edit"
+            android:hint="Pickup Location *"
+            android:drawableEnd="@drawable/ic_arrow_down"
+            android:layout_weight="1"
+            android:layout_marginBottom="0dp" />
+
+        <TextView
+            style="@style/DialogDropdownStyle"
+            android:id="@+id/tv_drop_location_edit"
+            android:hint="Drop Location *"
             android:drawableEnd="@drawable/ic_arrow_down"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
@@ -159,5 +183,4 @@
             android:backgroundTint="@color/primary_green"
             android:layout_marginStart="8dp"/>
     </LinearLayout>
-
 </LinearLayout>

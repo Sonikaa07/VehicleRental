@@ -3,22 +3,18 @@ package com.example.vehiclerentalmanagement;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Filter;
 import android.widget.ImageView;
 import android.widget.TextView;
-
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
-
-import com.example.vehiclerentalmanagement.R;
-
+import com.bumptech.glide.Glide;
 import java.util.ArrayList;
 import java.util.List;
 
 public class VehicleAdapter extends RecyclerView.Adapter<VehicleAdapter.VehicleViewHolder> {
 
-    private final List<Vehicle> fullVehicleList;      // All vehicles
-    private List<Vehicle> filteredVehicleList;        // Filtered & displayed
+    private final List<Vehicle> fullVehicleList;
+    private List<Vehicle> filteredVehicleList;
     private OnItemActionListener listener;
 
     private String fuelFilter = "All Fuel Types";
@@ -49,7 +45,12 @@ public class VehicleAdapter extends RecyclerView.Adapter<VehicleAdapter.VehicleV
         holder.name.setText(vehicle.getName());
         holder.type.setText(vehicle.getType());
         holder.price.setText("₹ " + vehicle.getPricePerDay() + "/day");
-        holder.image.setImageResource(vehicle.getImageResourceId());
+
+        Glide.with(holder.itemView.getContext())
+                .load(vehicle.getImageUrl())
+                .placeholder(R.drawable.ic_image_placeholder)
+                .error(R.drawable.ic_image_placeholder)
+                .into(holder.image);
 
         holder.editButton.setOnClickListener(v -> {
             if (listener != null) listener.onEditClick(vehicle);
@@ -65,9 +66,8 @@ public class VehicleAdapter extends RecyclerView.Adapter<VehicleAdapter.VehicleV
         return filteredVehicleList.size();
     }
 
-    // --- Add / Remove Vehicles ---
     public void addVehicle(Vehicle vehicle) {
-        fullVehicleList.add(vehicle);
+        fullVehicleList.add(0, vehicle);
         applyFilters(fuelFilter, transmissionFilter, searchQuery);
     }
 
@@ -76,17 +76,35 @@ public class VehicleAdapter extends RecyclerView.Adapter<VehicleAdapter.VehicleV
         applyFilters(fuelFilter, transmissionFilter, searchQuery);
     }
 
-    // --- FILTERING ---
+    public void setVehicles(List<Vehicle> newVehicleList) {
+        fullVehicleList.clear();
+        fullVehicleList.addAll(newVehicleList);
+        applyFilters(fuelFilter, transmissionFilter, searchQuery);
+    }
+
+    public void updateVehicle(Vehicle updatedVehicle) {
+        for (int i = 0; i < fullVehicleList.size(); i++) {
+            if (fullVehicleList.get(i).getId() != null && fullVehicleList.get(i).getId().equals(updatedVehicle.getId())) {
+                fullVehicleList.set(i, updatedVehicle);
+                break;
+            }
+        }
+        applyFilters(fuelFilter, transmissionFilter, searchQuery);
+    }
+
     public void applyFilters(String fuelFilter, String transmissionFilter, String searchQuery) {
         this.fuelFilter = fuelFilter;
         this.transmissionFilter = transmissionFilter;
         this.searchQuery = searchQuery == null ? "" : searchQuery.toLowerCase().trim();
 
-        filteredVehicleList = new ArrayList<>();
+        filteredVehicleList.clear();
         for (Vehicle v : fullVehicleList) {
-            boolean matchesFuel = fuelFilter.equals("All Fuel Types") || v.getFuel().equalsIgnoreCase(fuelFilter);
-            boolean matchesTransmission = transmissionFilter.equals("All Transmissions") || v.getTransmission().equalsIgnoreCase(transmissionFilter);
-            boolean matchesSearch = v.getName().toLowerCase().contains(this.searchQuery);
+            // Check for nulls to prevent crashes from bad data in Firestore
+            boolean matchesFuel = fuelFilter.equals("All Fuel Types") || (v.getFuel() != null && v.getFuel().equalsIgnoreCase(fuelFilter));
+            boolean matchesTransmission = transmissionFilter.equals("All Transmissions") || (v.getTransmission() != null && v.getTransmission().equalsIgnoreCase(transmissionFilter));
+
+            // This check prevents the NullPointerException crash
+            boolean matchesSearch = v.getName() != null && v.getName().toLowerCase().contains(this.searchQuery);
 
             if (matchesFuel && matchesTransmission && matchesSearch) {
                 filteredVehicleList.add(v);
@@ -95,7 +113,6 @@ public class VehicleAdapter extends RecyclerView.Adapter<VehicleAdapter.VehicleV
         notifyDataSetChanged();
     }
 
-    // --- ViewHolder ---
     public static class VehicleViewHolder extends RecyclerView.ViewHolder {
         TextView name, type, price;
         ImageView image, editButton, deleteButton;
@@ -111,3 +128,4 @@ public class VehicleAdapter extends RecyclerView.Adapter<VehicleAdapter.VehicleV
         }
     }
 }
+

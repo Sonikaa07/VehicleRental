@@ -13,11 +13,11 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
+import com.bumptech.glide.Glide;
 
 public class EditVehicleDialogFragment extends DialogFragment {
 
@@ -27,24 +27,18 @@ public class EditVehicleDialogFragment extends DialogFragment {
     private Vehicle vehicleToEdit;
     private Uri selectedImageUri = null;
     private FirestoreManager firestoreManager;
-
     private EditText etVehicleName, etPrice;
-    private TextView tvVehicleType, tvFuelType, tvTransmission, btnUploadImage;
+    private TextView tvVehicleType, tvFuelType, tvTransmission, btnUploadImage, tvPickupLocation, tvDropLocation;
     private ImageView ivCurrentImage;
+    private EditVehicleDialogListener listener;
 
-    /** Interface to communicate back to MainActivity */
     public interface EditVehicleDialogListener {
         void onVehicleUpdated(Vehicle updatedVehicle);
         void onVehicleUpdateFailed(Exception e);
     }
 
-    private EditVehicleDialogListener listener;
+    public void setListener(EditVehicleDialogListener listener) { this.listener = listener; }
 
-    public void setListener(EditVehicleDialogListener listener) {
-        this.listener = listener;
-    }
-
-    /** Create a new instance of the dialog with the vehicle data */
     public static EditVehicleDialogFragment newInstance(Vehicle vehicle) {
         EditVehicleDialogFragment fragment = new EditVehicleDialogFragment();
         Bundle args = new Bundle();
@@ -70,7 +64,6 @@ public class EditVehicleDialogFragment extends DialogFragment {
         View view = inflater.inflate(R.layout.dialog_edit_vehicle, null);
         builder.setView(view);
 
-        // Initialize views
         etVehicleName = view.findViewById(R.id.et_vehicle_name);
         tvVehicleType = view.findViewById(R.id.tv_vehicle_type);
         tvFuelType = view.findViewById(R.id.tv_fuel_type);
@@ -78,28 +71,32 @@ public class EditVehicleDialogFragment extends DialogFragment {
         etPrice = view.findViewById(R.id.et_price_per_day);
         btnUploadImage = view.findViewById(R.id.btn_upload_image);
         ivCurrentImage = view.findViewById(R.id.iv_current_image);
+        tvPickupLocation = view.findViewById(R.id.tv_pickup_location_edit);
+        tvDropLocation = view.findViewById(R.id.tv_drop_location_edit);
         Button btnSave = view.findViewById(R.id.btn_save);
         Button btnCancel = view.findViewById(R.id.btn_cancel);
 
-        // Pre-fill current data
         if (vehicleToEdit != null) {
             etVehicleName.setText(vehicleToEdit.getName());
             tvVehicleType.setText(vehicleToEdit.getType());
             tvFuelType.setText(vehicleToEdit.getFuel());
             tvTransmission.setText(vehicleToEdit.getTransmission());
             etPrice.setText(vehicleToEdit.getPricePerDay());
-            ivCurrentImage.setImageResource(R.drawable.ic_image_placeholder);
+            tvPickupLocation.setText(vehicleToEdit.getPickupLocation());
+            tvDropLocation.setText(vehicleToEdit.getDropLocation());
+
+            Glide.with(this)
+                    .load(vehicleToEdit.getImageUrl())
+                    .placeholder(R.drawable.ic_image_placeholder)
+                    .into(ivCurrentImage);
         }
 
-        // Dropdowns
-        tvVehicleType.setOnClickListener(v ->
-                showSelectionDialog("Select Vehicle Type", new String[]{"Bike", "Scooter", "Car"}, tvVehicleType));
-
-        tvFuelType.setOnClickListener(v ->
-                showSelectionDialog("Select Fuel Type", new String[]{"Petrol", "Diesel", "Electric"}, tvFuelType));
-
-        tvTransmission.setOnClickListener(v ->
-                showSelectionDialog("Select Transmission", new String[]{"Manual", "Auto"}, tvTransmission));
+        tvVehicleType.setOnClickListener(v -> showSelectionDialog("Select Vehicle Type", new String[]{"Bike", "Scooter", "Car"}, tvVehicleType));
+        tvFuelType.setOnClickListener(v -> showSelectionDialog("Select Fuel Type", new String[]{"Petrol", "Diesel", "Electric"}, tvFuelType));
+        tvTransmission.setOnClickListener(v -> showSelectionDialog("Select Transmission", new String[]{"Manual", "Auto"}, tvTransmission));
+        final String[] locations = {"Manipal", "Udupi", "Kundapur", "Sastan", "Brahmavar", "Karkala", "Bailur", "Kota"};
+        tvPickupLocation.setOnClickListener(v -> showSelectionDialog("Select Pickup Location", locations, tvPickupLocation));
+        tvDropLocation.setOnClickListener(v -> showSelectionDialog("Select Drop Location", locations, tvDropLocation));
 
         btnUploadImage.setOnClickListener(v -> openImageChooser());
         btnSave.setOnClickListener(v -> saveChanges());
@@ -108,21 +105,79 @@ public class EditVehicleDialogFragment extends DialogFragment {
         return builder.create();
     }
 
-    /** Opens image picker */
+    private void saveChanges() {
+        String name = etVehicleName.getText().toString().trim();
+        String price = etPrice.getText().toString().trim();
+        String vehicleType = tvVehicleType.getText().toString();
+        String fuelType = tvFuelType.getText().toString();
+        String transmission = tvTransmission.getText().toString();
+        String pickupLocation = tvPickupLocation.getText().toString();
+        String dropLocation = tvDropLocation.getText().toString();
+
+        if (name.isEmpty() || price.isEmpty() || vehicleType.equals("Select type")
+                || fuelType.equals("Select fuel") || transmission.equals("Select transmission")
+                || pickupLocation.isEmpty() || pickupLocation.equals("Pickup Location *")
+                || dropLocation.isEmpty() || dropLocation.equals("Drop Location *")) {
+            Toast.makeText(getContext(), "Please fill in all required fields.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Toast.makeText(getContext(), "Saving changes...", Toast.LENGTH_SHORT).show();
+
+        vehicleToEdit.setName(name);
+        vehicleToEdit.setPricePerDay(price);
+        vehicleToEdit.setType(vehicleType);
+        vehicleToEdit.setFuel(fuelType);
+        vehicleToEdit.setTransmission(transmission);
+        vehicleToEdit.setPickupLocation(pickupLocation);
+        vehicleToEdit.setDropLocation(dropLocation);
+
+        if (selectedImageUri != null) {
+            String uploadPreset = "android_uploads"; // Use the name of your unsigned preset
+            CloudinaryManager.uploadImage(selectedImageUri, uploadPreset, new CloudinaryManager.CloudinaryUploadCallback() {
+                @Override
+                public void onSuccess(String newImageUrl) {
+                    vehicleToEdit.setImageUrl(newImageUrl);
+                    updateVehicleInFirestore(vehicleToEdit);
+                }
+                @Override
+                public void onFailure(Exception e) {
+                    Toast.makeText(getContext(), "Image upload failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        } else {
+            // No new image was selected, so just update the existing data
+            updateVehicleInFirestore(vehicleToEdit);
+        }
+    }
+
+    private void updateVehicleInFirestore(Vehicle vehicle) {
+        firestoreManager.updateVehicleData(vehicle, new FirestoreManager.FirestoreCallback() {
+            @Override
+            public void onSuccess(String documentId) {
+                if (listener != null) listener.onVehicleUpdated(vehicle);
+                dismiss();
+            }
+            @Override
+            public void onFailure(Exception e) {
+                if (listener != null) listener.onVehicleUpdateFailed(e);
+            }
+        });
+    }
+
     private void openImageChooser() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
         startActivityForResult(intent, PICK_IMAGE_REQUEST);
     }
 
-    /** Simple selection dialog for type/fuel/transmission */
     private void showSelectionDialog(String title, String[] items, TextView targetView) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-        builder.setTitle(title);
-        builder.setItems(items, (dialog, which) -> {
-            targetView.setText(items[which]);
-            targetView.setTextColor(getResources().getColor(R.color.black));
-        });
-        builder.show();
+        new AlertDialog.Builder(getContext())
+                .setTitle(title)
+                .setItems(items, (dialog, which) -> {
+                    targetView.setText(items[which]);
+                    targetView.setTextColor(getResources().getColor(R.color.black));
+                })
+                .show();
     }
 
     @Override
@@ -130,47 +185,9 @@ public class EditVehicleDialogFragment extends DialogFragment {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == PICK_IMAGE_REQUEST && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
             selectedImageUri = data.getData();
-            btnUploadImage.setText("Image Selected!");
+            btnUploadImage.setText("New Image Selected!");
             btnUploadImage.setTextColor(getResources().getColor(R.color.primary_green));
             ivCurrentImage.setImageURI(selectedImageUri);
         }
-    }
-
-    /** Called when Save button is pressed */
-    private void saveChanges() {
-        String name = etVehicleName.getText().toString().trim();
-        String price = etPrice.getText().toString().trim();
-        String vehicleType = tvVehicleType.getText().toString();
-        String fuelType = tvFuelType.getText().toString();
-        String transmission = tvTransmission.getText().toString();
-
-        if (name.isEmpty() || price.isEmpty() || vehicleType.equals("Select type")
-                || fuelType.equals("Select fuel") || transmission.equals("Select transmission")) {
-            Toast.makeText(getContext(), "Please fill in all required fields.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // Update local object
-        vehicleToEdit.setName(name);
-        vehicleToEdit.setPricePerDay(price);
-        vehicleToEdit.setType(vehicleType);
-        vehicleToEdit.setFuel(fuelType);
-        vehicleToEdit.setTransmission(transmission);
-
-        // 🔹 Update in Firestore
-        firestoreManager.updateVehicleInFirestore(vehicleToEdit, new FirestoreManager.FirestoreCallback() {
-            @Override
-            public void onSuccess(String documentId) {
-                Toast.makeText(getContext(), "Vehicle updated successfully.", Toast.LENGTH_SHORT).show();
-                if (listener != null) listener.onVehicleUpdated(vehicleToEdit);
-                dismiss();
-            }
-
-            @Override
-            public void onFailure(Exception e) {
-                Toast.makeText(getContext(), "Failed to update vehicle: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                if (listener != null) listener.onVehicleUpdateFailed(e);
-            }
-        });
     }
 }

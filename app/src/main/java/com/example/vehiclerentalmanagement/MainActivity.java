@@ -8,11 +8,9 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,12 +22,9 @@ public class MainActivity extends AppCompatActivity
 
     private RecyclerView recyclerView;
     private VehicleAdapter adapter;
-    private List<Vehicle> vehicleList;
     private TextView vehicleCountTextView;
-    private Button btnAddVehicle;
-    private TextView filterFuelTypes;
-    private TextView filterTransmissions;
     private EditText etSearch;
+    private FirestoreManager firestoreManager;
 
     private String selectedFuelFilter = "All Fuel Types";
     private String selectedTransmissionFilter = "All Transmissions";
@@ -39,49 +34,67 @@ public class MainActivity extends AppCompatActivity
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        // --- ☁️ ADD THIS BLOCK TO INITIALIZE CLOUDINARY ☁️ ---
+        // Replace placeholders with your actual credentials from your Cloudinary dashboard.
+        String cloudName = "djsd0boai";
+        String apiKey = "489119765775874";
+        String apiSecret = "D2c6r6sI7pBN7nffiOFoy6pQjpM";
+        CloudinaryManager.init(getApplicationContext(), cloudName, apiKey, apiSecret);
+        // ----------------------------------------------------
+
+        // --- View Initialization ---
         recyclerView = findViewById(R.id.recycler_view_vehicles);
         vehicleCountTextView = findViewById(R.id.vehicle_count);
-        btnAddVehicle = findViewById(R.id.btn_add_vehicle);
-        filterFuelTypes = findViewById(R.id.filter_fuel_types);
-        filterTransmissions = findViewById(R.id.filter_transmissions);
+        Button btnAddVehicle = findViewById(R.id.btn_add_vehicle);
+        TextView filterFuelTypes = findViewById(R.id.filter_fuel_types);
+        TextView filterTransmissions = findViewById(R.id.filter_transmissions);
         etSearch = findViewById(R.id.et_search);
 
-        loadInitialData();
-
-        adapter = new VehicleAdapter(vehicleList, this);
+        // --- Setup ---
+        firestoreManager = new FirestoreManager();
+        adapter = new VehicleAdapter(new ArrayList<>(), this);
         recyclerView.setAdapter(adapter);
 
-        updateVehicleCount();
+        // --- Fetch Initial Data from Cloud ---
+        fetchVehiclesFromFirestore();
 
+        // --- Event Listeners ---
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 adapter.applyFilters(selectedFuelFilter, selectedTransmissionFilter, s.toString());
+                updateVehicleCount();
             }
-
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void afterTextChanged(Editable s) { }
         });
 
         btnAddVehicle.setOnClickListener(this::onAddVehicleClick);
-
-        filterFuelTypes.setOnClickListener(v -> showFilterDialog(
-                "Filter by Fuel Type",
-                new String[]{"All Fuel Types", "Petrol", "Diesel", "Electric"},
-                filterFuelTypes, true));
-
-        filterTransmissions.setOnClickListener(v -> showFilterDialog(
-                "Filter by Transmission",
-                new String[]{"All Transmissions", "Manual", "Auto"},
-                filterTransmissions, false));
+        filterFuelTypes.setOnClickListener(v -> showFilterDialog("Filter by Fuel Type", new String[]{"All Fuel Types", "Petrol",  "Electric"}, filterFuelTypes, true));
+        filterTransmissions.setOnClickListener(v -> showFilterDialog("Filter by Transmission", new String[]{"All Transmissions", "Manual", "Auto"}, filterTransmissions, false));
     }
 
-    // --- Dialog Listeners ---
+    // ... (the rest of your MainActivity code remains unchanged)
+    private void fetchVehiclesFromFirestore() {
+        firestoreManager.getVehicles(new FirestoreManager.FirestoreFetchCallback() {
+            @Override
+            public void onSuccess(List<Vehicle> vehicles) {
+                adapter.setVehicles(vehicles);
+                updateVehicleCount();
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(MainActivity.this, "Error fetching data: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
     @Override
     public void onVehicleAddedToDatabase(Vehicle newVehicle) {
         adapter.addVehicle(newVehicle);
         updateVehicleCount();
-        Toast.makeText(this, "Vehicle added to database! ID: " + newVehicle.getId(), Toast.LENGTH_LONG).show();
+        Toast.makeText(this, newVehicle.getName() + " added!", Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -91,7 +104,7 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     public void onVehicleUpdated(Vehicle updatedVehicle) {
-        adapter.applyFilters(selectedFuelFilter, selectedTransmissionFilter, etSearch.getText().toString());
+        adapter.updateVehicle(updatedVehicle);
         Toast.makeText(this, "Vehicle updated successfully", Toast.LENGTH_LONG).show();
     }
 
@@ -103,27 +116,25 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onDeletionConfirmed(Vehicle vehicle) {
         if (vehicle.getId() == null || vehicle.getId().isEmpty()) {
-            Toast.makeText(this, "Vehicle ID missing, cannot delete from Firestore", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Cannot delete, vehicle ID is missing.", Toast.LENGTH_LONG).show();
             return;
         }
 
-        FirestoreManager firestoreManager = new FirestoreManager();
         firestoreManager.deleteVehicleFromFirestore(vehicle.getId(), new FirestoreManager.FirestoreCallback() {
             @Override
             public void onSuccess(String documentId) {
                 adapter.removeVehicle(vehicle);
                 updateVehicleCount();
-                Toast.makeText(MainActivity.this, "Vehicle deleted successfully", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "Vehicle deleted", Toast.LENGTH_SHORT).show();
             }
 
             @Override
             public void onFailure(Exception e) {
-                Toast.makeText(MainActivity.this, "Failed to delete vehicle: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "Failed to delete: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
     }
 
-    // --- Adapter Actions ---
     @Override
     public void onEditClick(Vehicle vehicle) {
         EditVehicleDialogFragment dialog = EditVehicleDialogFragment.newInstance(vehicle);
@@ -138,28 +149,20 @@ public class MainActivity extends AppCompatActivity
         dialog.show(getSupportFragmentManager(), "DeleteConfirmationDialog");
     }
 
-    // --- Helpers ---
     private void showFilterDialog(String title, String[] items, TextView targetView, boolean isFuel) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(title);
-        builder.setItems(items, (dialog, which) -> {
-            String selectedText = items[which];
-            targetView.setText(selectedText);
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(items, (dialog, which) -> {
+                    String selectedText = items[which];
+                    targetView.setText(selectedText);
 
-            if (isFuel) selectedFuelFilter = selectedText;
-            else selectedTransmissionFilter = selectedText;
+                    if (isFuel) selectedFuelFilter = selectedText;
+                    else selectedTransmissionFilter = selectedText;
 
-            adapter.applyFilters(selectedFuelFilter, selectedTransmissionFilter, etSearch.getText().toString());
-        });
-        builder.show();
-    }
-
-    private void loadInitialData() {
-        vehicleList = new ArrayList<>();
-        vehicleList.add(new Vehicle("Royal Enfield Classic 350", "Bike", "Petrol", "Manual", "800", R.drawable.ic_image_placeholder));
-        vehicleList.add(new Vehicle("Honda Activa 6G", "Scooter", "Petrol", "Auto", "400", R.drawable.ic_image_placeholder));
-        vehicleList.add(new Vehicle("TVS Jupiter", "Scooter", "Petrol", "Auto", "350", R.drawable.ic_image_placeholder));
-        vehicleList.add(new Vehicle("Ather 450x Pro", "Scooter", "Electric", "Auto", "600", R.drawable.ic_image_placeholder));
+                    adapter.applyFilters(selectedFuelFilter, selectedTransmissionFilter, etSearch.getText().toString());
+                    updateVehicleCount();
+                })
+                .show();
     }
 
     public void onAddVehicleClick(View view) {
@@ -169,6 +172,9 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void updateVehicleCount() {
-        vehicleCountTextView.setText(vehicleList.size() + " vehicles");
+        if (adapter != null) {
+            int count = adapter.getItemCount();
+            vehicleCountTextView.setText(count + (count == 1 ? " vehicle" : " vehicles"));
+        }
     }
 }
